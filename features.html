@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RasidhuPOS 2026 Wrapped</title>
+  <meta name="description" content="A scroll-through tour of RasidhuPOS, from billing and purchases to reports, cloud sync and security.">
+  <link rel="icon" type="image/png" href="trident.png">
+  <script>
+    /* Progressive enhancement flags. js = script runs; tb = the logo badge
+       travels (motion allowed); fx = scroll reveals (motion allowed and
+       IntersectionObserver present). Without these classes every piece of
+       content is visible and the badge rests in its corner. */
+    (function (d, w) {
+      var h = d.documentElement, c = " js", rm = false;
+      try { rm = !!(w.matchMedia && w.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
+      if (!rm) { c += " tb"; if ("IntersectionObserver" in w) { c += " fx"; } }
+      h.className += c;
+      /* Failsafe: if the page script has not finished after 4 s, drop the
+         motion flags so nothing stays hidden. A late page script restores tb
+         (badge travel and its phone lanes) but leaves fx off. */
+      w.setTimeout(function () {
+        if (!/\bio-ready\b/.test(h.className)) { h.className = h.className.replace(/\b(fx|tb)\b/g, " "); }
+      }, 4000);
+    })(document, window);
+  </script>
+  <style>
+    /* Tokens mirror web/subscription/styles.css (gold / ink / cream). */
+    :root {
+      --gold: #c99400;
+      --gold-mid: #e6b325;
+      --gold-hi: #f5c542;
+      --gold-deep: #b57e00;
+      --gold-ink: #7a5a00;
+      --gold-strong: #8f6500;  /* large gold type on light surfaces: 4:1 or better on every light chapter */
+      --gold-btn-text: #3a2a00;
+      --gold-grad: linear-gradient(110deg, #e0a412 0%, #f5c542 30%, #fff3c8 48%, #f5c542 66%, #e0a412 100%);
+      --ink: #19191c;
+      --ink-2: #232327;
+      --ink-soft: #4a4a52;
+      --cream: #fdf9ef;
+      --cream-deep: #f6ecd0;
+      --paper: #fffdf7;
+      --sand: #fbf1d8;
+      --wheat: #f3e7c6;
+      --card: #ffffff;
+      --line: #eadfc4;
+      --card-line: #ece4d2;
+      --shadow: 0 10px 30px rgba(25, 25, 28, 0.10);
+      --card-shadow: 0 4px 22px rgba(25, 25, 28, 0.06);
+      --font: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --bar-h: 56px;
+      --foot-h: 161px; /* footer height: phones wrap its links onto two rows above the copyright line */
+      --rail: 16px;    /* side gutter; wide screens reserve it for the badge */
+      --badge: 44px;   /* travelling logo badge size */
+      --badge-right: 8px; /* resting badge's offset from the right edge */
+      --lane: 44px;    /* phones: text keeps clear of the badge lane */
+      --pad: 14vh;     /* half of the empty band between chapters */
+    }
+    /* Phone mode is anything under 720px. Phone-only rules below say so as
+       "not all and (min-width: 720px)", the exact complement of this token
+       switch, so they always turn on together with the phone --lane and
+       --badge-right, even at a fractional width between 719 and 720px (zoom
+       or display scaling), where max-width: 719px and min-width: 720px both
+       fail. */
+    @media (min-width: 720px) { :root { --bar-h: 60px; --foot-h: 89px; --rail: 80px; --badge: 56px; --badge-right: 16px; --lane: 0px; } }
+    @media (min-width: 1100px) { :root { --rail: 128px; --badge-right: 48px; } }
+
+    * { box-sizing: border-box; }
+    /* scroll-padding-top keeps whatever the page scrolls to (a link or chip
+       reached by keyboard, an in-page link, a chapter dot) 16px below the
+       sticky top bar instead of under it. Without it, moving focus backwards
+       scrolled each chip flush with the top of the window, where the bar hid
+       it completely (WCAG 2.2, 2.4.11 Focus Not Obscured). */
+    html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar-h) + 16px); }
+    html.fx { scroll-behavior: smooth; }
+    body {
+      margin: 0; font-family: var(--font); color: var(--ink); background: var(--cream);
+      line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: clip;
+    }
+    img { max-width: 100%; }
+    a { color: inherit; }
+    /* Focus ring: dark gold on the light surfaces (5:1 or better on cream,
+       paper, sand, wheat and cream-deep), bright gold on the dark ones. */
+    :focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 3px; }
+    .tone-dark :focus-visible, .closing-card :focus-visible { outline-color: var(--gold-hi); }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    .wrap { width: min(1160px, calc(100% - 2 * var(--rail))); margin-inline: auto; }
+
+    .skip {
+      position: absolute; left: 16px; top: -200px; z-index: 100;
+      padding: 12px 18px; border-radius: 10px; background: var(--ink); color: #fff;
+      font-weight: 700; text-decoration: none;
+    }
+    .skip:focus { top: 10px; }
+
+    /* ---------- Scroll progress ---------- */
+    .progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60; pointer-events: none; }
+    .progress span {
+      display: block; height: 100%; width: 100%; background: var(--gold-grad);
+      transform-origin: 0 50%; transform: scaleX(0);
+    }
+    html:not(.js) .progress { display: none; }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 50; height: var(--bar-h);
+      background: rgba(253, 246, 227, 0.92);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; color: var(--ink); }
+    .brand img { width: 34px; height: 34px; object-fit: contain; display: block; }
+    .brand-name { display: block; font-weight: 800; font-size: 18px; letter-spacing: -0.4px; line-height: 1.1; white-space: nowrap; }
+    .brand-sub {
+      display: block; font-weight: 500; font-size: 10.5px; color: var(--ink-soft);
+      text-transform: uppercase; letter-spacing: 1.5px; line-height: 1.3;
+    }
+    .bar-link {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px;
+      border-radius: 999px; border: 1px solid var(--ink); background: var(--card); color: var(--ink);
+      font-weight: 700; font-size: 14.5px; text-decoration: none; white-space: nowrap;
+      transition: box-shadow 0.15s ease, transform 0.08s ease;
+    }
+    .bar-link:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+    @media not all and (min-width: 720px) { .brand-sub { display: none; } }
+    /* Under 360px (a 320px phone, or a 320px window with a scrollbar) the bar
+       is narrower than the brand and the help button side by side, so shrink
+       both a little instead of letting either wrap onto two lines. */
+    @media (max-width: 359px) {
+      .topbar .wrap, .brand { gap: 8px; }
+      .brand img { width: 28px; height: 28px; }
+      .brand-name { font-size: 16px; }
+      .bar-link { padding: 0 12px; font-size: 13.5px; }
+    }
+
+    /* ---------- Chapter dots (wide screens) ---------- */
+    .dots {
+      position: fixed; right: 12px; top: 50%; transform: translateY(-50%); z-index: 45;
+      display: none; flex-direction: column; gap: 2px;
+    }
+    @media (min-width: 1100px) { html.js .dots { display: flex; } }
+    .dot {
+      position: relative; width: 24px; height: 24px; padding: 0; margin: 0; border: 0;
+      background: transparent; cursor: pointer; display: grid; place-items: center;
+      border-radius: 50%; font: inherit; color: inherit;
+    }
+    .dot::before {
+      content: ""; width: 8px; height: 8px; border-radius: 50%;
+      background: rgba(25, 25, 28, 0.30); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75);
+      transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+    .dot:hover::before { background: var(--gold-deep); transform: scale(1.25); }
+    .dot.on::before {
+      background: var(--gold); transform: scale(1.45);
+      box-shadow: 0 0 0 2px #fff, 0 0 10px rgba(245, 197, 66, 0.8);
+    }
+    .dot .tip {
+      position: absolute; right: 30px; top: 50%; transform: translateY(-50%);
+      white-space: nowrap; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 700;
+      padding: 5px 10px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity 0.15s ease;
+    }
+    .dot:hover .tip, .dot:focus-visible .tip { opacity: 1; }
+    /* The dots float over light and dark chapters alike, so their dark gold
+       ring gets a white halo: one of the two always stands out. */
+    .dot:focus-visible { outline-offset: 1px; box-shadow: 0 0 0 7px #fff; }
+
+    /* ---------- Travelling logo badge ----------
+       Rests in the bottom-right corner without JS or with reduced motion.
+       With motion the script adds .live and steers it with translate3d along
+       the side gutters, crossing sides only inside the empty band between
+       chapters.
+       The resting offset (--badge-right) follows the travel lanes that
+       lanes() works out. Phones: 8px from the edge, as when travelling, so
+       the badge keeps an 8px gap to the text lane (its 5px glow ring stays
+       clear of the cards, chips, band and closing card) and sits centred on
+       the dotted lane guide. Tablets: 16px, 8px clear of the content. Wide
+       screens: 48px, clear of the chapter dot column (24px wide, 12px from
+       the edge), so on a short window it never rests under the Wrap-up dot.
+       As a token it switches with --badge and --lane (see :root). .badge.live
+       outranks it, so travel is unaffected. */
+    .badge {
+      position: fixed; right: var(--badge-right); bottom: 16px; z-index: 44;
+      width: var(--badge); height: var(--badge); pointer-events: none;
+    }
+    .badge.live { left: 0; top: 0; right: auto; bottom: auto; will-change: transform; }
+    .badge::before {
+      content: ""; position: absolute; inset: -5px; border-radius: 50%;
+      box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.55), 0 0 22px 4px rgba(245, 197, 66, 0.55);
+      opacity: 0.3; animation: badgeGlow 2.8s ease-in-out infinite;
+    }
+    .badge-ring {
+      position: absolute; inset: 0; border-radius: 50%; padding: 3px; background: var(--gold-grad);
+      box-shadow: 0 8px 22px rgba(25, 25, 28, 0.28), 0 2px 8px rgba(224, 164, 18, 0.35);
+    }
+    .badge-disc {
+      position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+      background: radial-gradient(circle at 32% 26%, #34343a 0%, #19191c 72%);
+    }
+    .badge-disc img { position: absolute; left: 14%; top: 14%; width: 72%; height: 72%; object-fit: contain; }
+    .badge-disc::after {
+      content: ""; position: absolute; top: -30%; bottom: -30%; left: -60%; width: 60%;
+      background: linear-gradient(105deg, rgba(255, 255, 255, 0) 0%, rgba(255, 244, 205, 0.18) 30%,
+        rgba(255, 255, 255, 0.9) 50%, rgba(255, 244, 205, 0.18) 70%, rgba(255, 255, 255, 0) 100%);
+      transform: translateX(0) skewX(-18deg); animation: badgeSweep 2.8s ease-in-out infinite;
+    }
+    @keyframes badgeSweep {
+      0%, 18% { transform: translateX(0) skewX(-18deg); }
+      62%, 100% { transform: translateX(380%) skewX(-18deg); }
+    }
+    @keyframes badgeGlow {
+      0%, 100% { opacity: 0.25; transform: scale(0.94); }
+      50% { opacity: 0.9; transform: scale(1.06); }
+    }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      position: relative; overflow: hidden; text-align: center;
+      min-height: calc(100vh - var(--bar-h)); min-height: calc(100svh - var(--bar-h));
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 5vh 0 var(--pad);
+      background-color: var(--cream);
+      background-image:
+        radial-gradient(circle 360px at 8% 78%, rgba(230, 179, 37, 0.22), transparent 72%),
+        radial-gradient(circle 420px at 92% 66%, rgba(255, 215, 120, 0.26), transparent 72%),
+        linear-gradient(180deg, var(--cream) 0, var(--cream) calc(100% - var(--pad)), #faf3e0 100%);
+    }
+    .hero::before {
+      content: ""; position: absolute; left: 50%; top: 2%; width: 640px; height: 640px; margin-left: -320px;
+      border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, rgba(245, 197, 66, 0.36), rgba(245, 197, 66, 0) 68%);
+      animation: glowFloat 9s ease-in-out infinite;
+    }
+    @keyframes glowFloat {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(0, 22px, 0) scale(1.06); }
+    }
+    .hero > .wrap { position: relative; z-index: 1; }
+    .hero-inner { padding-inline: var(--lane); }
+    .hero-logo {
+      position: relative; display: block;
+      width: clamp(72px, min(13vw, 12vh), 124px); height: clamp(72px, min(13vw, 12vh), 124px);
+      margin: 0 auto 16px; animation: heroPulse 4s ease-in-out infinite;
+    }
+    .hero-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    /* The sweep gradient is 250% of the logo box and must not tile. The
+       background shorthand resets background-repeat to repeat, and a
+       neighbouring tile then parked its white band on the trident's shaft at
+       both rest positions (200% and -120%, 57% of each cycle), bleaching the
+       logo. With no-repeat the band is off the logo at rest and crosses it
+       only mid-cycle. */
+    .hero-logo .sweep {
+      position: absolute; inset: 0;
+      -webkit-mask: url("trident.png") center / contain no-repeat; mask: url("trident.png") center / contain no-repeat;
+      background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.95) 48%, rgba(255, 244, 205, 0.95) 52%, transparent 62%);
+      background-size: 250% 250%; background-repeat: no-repeat;
+      mix-blend-mode: screen; animation: heroSweep 3.4s ease-in-out infinite;
+    }
+    @keyframes heroSweep { 0%, 12% { background-position: 200% 50%; } 55%, 100% { background-position: -120% 50%; } }
+    @keyframes heroPulse {
+      0%, 100% { filter: drop-shadow(0 0 6px rgba(245, 197, 66, 0.45)); }
+      50% { filter: drop-shadow(0 0 18px rgba(245, 197, 66, 0.9)); }
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; margin: 0 0 18px;
+      padding: 7px 16px 7px 14px; border-radius: 999px;
+      background: rgba(245, 197, 66, 0.16); border: 1px solid rgba(224, 164, 18, 0.38);
+      color: var(--gold-ink); font-weight: 700; font-size: 13px; letter-spacing: 0.4px;
+    }
+    .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+    .hero h1 {
+      /* Never split a word: at 30px "RasidhuPOS" still fits a 306px layout. */
+      margin: 0 auto 18px; max-width: 14ch; overflow-wrap: normal;
+      font-size: clamp(30px, min(9.4vw, 11vh), 96px); line-height: 0.98; font-weight: 800; letter-spacing: -0.035em;
+    }
+    /* Below 300px (a 280px fold-phone cover screen) 30px no longer fits between the lanes. */
+    @media (max-width: 299px) { .hero h1 { font-size: 26px; } }
+    .hero h1 .yr { display: block; color: var(--gold-strong); }
+    .hero h1 .yr::after {
+      content: ""; display: block; width: 58%; height: 6px; margin: 12px auto 0; border-radius: 999px;
+      background: var(--gold-grad); background-size: 220% 100%; animation: sheen 2.6s ease-in-out infinite;
+    }
+    .promise { margin: 0 auto 26px; max-width: 600px; font-size: clamp(17px, 2.1vw, 21px); color: var(--ink-soft); }
+    .hero-stats {
+      list-style: none; margin: 0 auto 26px; padding: 0; max-width: 760px;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    }
+    .hero-stats li {
+      background: rgba(255, 255, 255, 0.78); border: 1px solid var(--card-line); border-radius: 16px;
+      padding: 14px 10px 12px; box-shadow: var(--card-shadow);
+    }
+    .hero-stats .n { display: block; font-size: clamp(28px, 4vw, 40px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+    .hero-stats .l { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink-soft); line-height: 1.35; }
+    @media not all and (min-width: 720px) { .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .scroll-cue {
+      display: inline-flex; flex-direction: column; align-items: center; gap: 4px;
+      min-height: 44px; padding: 6px 16px; color: var(--ink); text-decoration: none;
+      font-weight: 800; font-size: 12.5px; letter-spacing: 2.4px; text-transform: uppercase;
+    }
+    .scroll-cue .chev {
+      width: 12px; height: 12px; border-right: 2.5px solid var(--gold-deep); border-bottom: 2.5px solid var(--gold-deep);
+      transform: rotate(45deg); animation: nudge 1.8s ease-in-out infinite;
+    }
+    @keyframes nudge { 0%, 100% { transform: translateY(0) rotate(45deg); } 50% { transform: translateY(6px) rotate(45deg); } }
+    @keyframes sheen { 0% { background-position: 120% 0; } 100% { background-position: -20% 0; } }
+
+    /* ---------- Chapters ----------
+       Each chapter paints its own colour and blends into its neighbours inside
+       the empty band at its top and bottom, so the background shifts chapter by
+       chapter with no script and no animation. */
+    .chapter {
+      /* --num is the big chapter number on light chapters (dark ones paint it
+         with the gold gradient). --gold-deep fell under 3:1 on wheat, sand and
+         cream-deep, so it uses the darker --gold-strong. */
+      --fg: var(--ink); --fg-soft: var(--ink-soft); --accent: var(--gold-ink); --num: var(--gold-strong);
+      --chip-bg: #fff; --chip-line: var(--card-line); --gx: 22%;
+      position: relative; min-height: 100vh; padding: var(--pad) 0; color: var(--fg);
+      /* No background-color: the gradient covers the box, and a solid colour
+         would bleed a light hairline into the anti-aliased seam. */
+      background-image:
+        radial-gradient(circle 480px at var(--gx) 50%, rgba(245, 197, 66, 0.14), transparent 70%),
+        linear-gradient(180deg, var(--bg-top) 0, var(--bg) var(--pad), var(--bg) calc(100% - var(--pad)), var(--bg-bot) 100%);
+    }
+    .chapter.flip { --gx: 78%; }
+    /* Overlap neighbours by 1px so no hairline of the page colour shows at a seam. */
+    .chapter, .closing { margin-top: -1px; }
+    .tone-dark {
+      --fg: #f7f3ea; --fg-soft: #cfc9ba; --accent: var(--gold-hi);
+      --chip-bg: rgba(255, 255, 255, 0.06); --chip-line: rgba(245, 197, 66, 0.34);
+    }
+    /* Palette: cream, cream-deep, paper, sand, wheat and two inks from the site tokens. */
+    #ch-01 { --bg: #f6ecd0; --bg-top: #faf3e0; --bg-bot: #fbf5e4; }
+    #ch-02 { --bg: #fffdf7; --bg-top: #fbf5e4; --bg-bot: #8c8b8a; }
+    #ch-03 { --bg: #19191c; --bg-top: #8c8b8a; --bg-bot: #8a857a; }
+    #ch-04 { --bg: #fbf1d8; --bg-top: #8a857a; --bg-bot: #fdf7e8; }
+    #ch-05 { --bg: #fffdf7; --bg-top: #fdf7e8; --bg-bot: #f9f2df; }
+    #ch-06 { --bg: #f3e7c6; --bg-top: #f9f2df; --bg-bot: #868071; }
+    #ch-07 { --bg: #19191c; --bg-top: #868071; --bg-bot: #8b8986; }
+    #ch-08 { --bg: #fdf9ef; --bg-top: #8b8986; --bg-bot: #faf3e0; }
+    #ch-09 { --bg: #f6ecd0; --bg-top: #faf3e0; --bg-bot: #8d887c; }
+    #ch-10 { --bg: #232327; --bg-top: #8d887c; --bg-bot: #8f8a80; }
+    #ch-11 { --bg: #fbf1d8; --bg-top: #8f8a80; --bg-bot: #fcf5e4; }
+    .tone-dark.chapter { background-image:
+        radial-gradient(circle 480px at var(--gx) 50%, rgba(245, 197, 66, 0.10), transparent 70%),
+        linear-gradient(180deg, var(--bg-top) 0, var(--bg) var(--pad), var(--bg) calc(100% - var(--pad)), var(--bg-bot) 100%); }
+
+    /* Phones and tablets: one column, text first, then the screenshot. */
+    .ch-grid { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 26px; }
+    .ch-stage { display: contents; }
+    .ch-stage > * { order: 1; }
+    .ch-copy { order: 2; display: flex; flex-direction: column; gap: 24px; }
+    .ch-stage > .shot { order: 3; }
+    /* Phone lanes: text and screenshots keep clear of the badge's edge lane.
+       Without travel (no JS or reduced motion) the badge rests bottom right,
+       so every lane is on the right; with travel the lane follows the badge's
+       side. Screenshots are 100% wide, so instead of a margin (which would
+       push them past the edge) they lose the lane's width and sit against the
+       far side, in the phone-only block below. */
+    .chapter .ch-stage > :not(.shot), .chapter .ch-intro > * { margin-right: var(--lane); }
+    .chapter .ch-copy { padding-right: var(--lane); }
+    .tb .lane-l .ch-stage > :not(.shot), .tb .lane-l .ch-intro > * { margin-right: 0; margin-left: var(--lane); }
+    .tb .lane-l .ch-copy { padding-right: 0; padding-left: var(--lane); }
+    @media not all and (min-width: 720px) {
+      .chapter::before {
+        content: ""; position: absolute; z-index: 0; top: calc(var(--pad) + 4px); bottom: calc(var(--pad) + 4px);
+        right: calc(7px + var(--badge) / 2); border-left: 2px dotted rgba(201, 148, 0, 0.32); pointer-events: none;
+      }
+      .tb .lane-l::before { right: auto; left: calc(7px + var(--badge) / 2); }
+      .chapter .ch-stage > .shot { width: calc(100% - var(--lane)); align-self: flex-start; }
+      .tb .lane-l .ch-stage > .shot { align-self: flex-end; }
+    }
+
+    /* Wide screens: a sticky stage (headline + screenshot) beside a tall copy column. */
+    @media (min-width: 960px) {
+      .ch-grid {
+        display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        gap: clamp(36px, 5vw, 76px); align-items: start;
+      }
+      .ch-stage {
+        display: flex; flex-direction: column; justify-content: center; gap: 22px;
+        position: sticky; top: calc(var(--bar-h) + 16px); min-height: calc(100vh - var(--bar-h) - 32px);
+      }
+      .ch-stage > *, .ch-copy, .ch-stage > .shot { order: 0; }
+      .ch-copy { padding: 20vh 0 24vh; gap: 10vh; }
+      .flip .ch-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+      .flip .ch-stage { grid-column: 2; grid-row: 1; }
+      .flip .ch-copy { grid-column: 1; grid-row: 1; }
+    }
+    @media (min-width: 960px) and (max-height: 560px) {
+      .ch-stage { position: static; min-height: 0; }
+    }
+
+    .ch-head { display: flex; flex-direction: column; gap: 8px; }
+    .ch-meta { display: flex; align-items: center; gap: 14px; }
+    .ch-num {
+      font-size: clamp(44px, 6vw, 84px); font-weight: 800; line-height: 0.9; letter-spacing: -0.04em;
+      color: var(--num); font-variant-numeric: tabular-nums;
+    }
+    .tone-dark .ch-num {
+      background: var(--gold-grad); background-size: 220% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .ch-kicker {
+      margin: 0; font-size: 12.5px; font-weight: 800; letter-spacing: 1.6px;
+      text-transform: uppercase; color: var(--accent);
+    }
+    .chapter h2 {
+      margin: 0; max-width: 18ch; color: var(--fg);
+      font-size: clamp(30px, 3.7vw, 54px); line-height: 1.04; font-weight: 800; letter-spacing: -0.03em;
+    }
+    /* Balanced lines, so a display headline never leaves a lone word on its
+       last line. Where balancing alone would still split a phrase, the markup
+       adds a <br> (with a space before it, so the text still reads as one
+       sentence) at the phrase break. Chromium does not balance a block that
+       holds a forced break, so each phrase is also an inline-block (.ph) that
+       balances on its own when a narrow phone has to wrap it. */
+    .chapter h2, .closing h2 { text-wrap: balance; }
+    /* The short display labels follow suit: the stat, band and hero labels
+       balance their lines, and the chips, highlight card titles and help
+       document links wrap "pretty" (only the last lines change), so none of
+       them leaves one word alone on its last line, as "Report an Issue from
+       the bottom / bar" did on a phone. Where a chip would still end on one
+       long word ("Google / Authenticator"), a no-break space in the markup
+       ties its last two words; it has to be a no-break space, not a nowrap
+       span, because .chip is a flex container and any child element would
+       become a separate flex item beside the text. Chips do not balance: a
+       balanced chip keeps its full width and leaves a wide empty strip inside
+       the pill. Body copy wraps pretty too, which avoids most lone last words
+       there. Browsers without text-wrap keep the plain greedy wrap. */
+    .stat-l, .band-l, .hero-stats .l { text-wrap: balance; }
+    .chip, .hl-title, .ch-more > span, .promise, .ch-summary, .hl-desc, .closing p { text-wrap: pretty; }
+    .chapter h2 .ph { display: inline-block; }
+    .chapter h2:focus, .closing h2:focus { outline: none; }
+    /* The :focus rule above resets the whole outline, so restate it here with
+       the shared ring colours: dark gold on light chapters, bright gold on the
+       dark ones and in the closing card. */
+    .chapter h2:focus-visible, .closing h2:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 6px; border-radius: 6px; }
+    .tone-dark h2:focus-visible, .closing-card h2:focus-visible { outline-color: var(--gold-hi); }
+    .stat { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+    .stat-n { font-size: clamp(46px, 5.4vw, 78px); font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: var(--fg); }
+    .stat-l { max-width: 26ch; font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--fg-soft); }
+    .ch-summary { margin: 0; max-width: 46ch; font-size: clamp(17px, 1.45vw, 20px); line-height: 1.6; color: var(--fg-soft); }
+
+    .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+    @media (min-width: 960px) { .chips { flex-direction: column; align-items: flex-start; gap: 3.2vh; } }
+    .chip {
+      display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 18px 10px 14px;
+      border-radius: 22px; background: var(--chip-bg); border: 1px solid var(--chip-line); color: var(--fg);
+      font-weight: 700; font-size: 15px; line-height: 1.3; text-decoration: none; box-shadow: var(--card-shadow);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+    .chip::before {
+      content: ""; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--gold); box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.25);
+    }
+    .chip:hover { border-color: var(--gold-mid); box-shadow: 0 10px 26px rgba(224, 164, 18, 0.22); transform: translateY(-2px); }
+    .tone-dark .chip { box-shadow: none; }
+    /* A 280px fold-phone cover screen: a little less side padding, so "Google
+       Authenticator", which a no-break space keeps on one line, fits inside its
+       chip without reaching into the badge lane. */
+    @media (max-width: 299px) { .chip { padding-inline: 12px 14px; } }
+    /* The label and its arrow share one inner span, the link's only flex item,
+       so when a narrow phone wraps the label the arrow stays after the last
+       word (a no-break space ties them) instead of standing apart as its own
+       flex item at the right edge. The link keeps its 44px touch height. */
+    .ch-more {
+      align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px;
+      font-weight: 800; font-size: 15.5px; color: var(--accent);
+      text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px;
+    }
+    .ch-more:hover { text-decoration-color: var(--gold-mid); }
+
+    /* Screenshot: width capped by the viewport height so the sticky stage fits. */
+    .shot { margin: 0; align-self: center; width: 100%; }
+    @media (min-width: 960px) {
+      .shot { width: min(100%, max(260px, calc((100vh - 340px) * var(--ar, 1.587)))); }
+    }
+    .shot-in {
+      display: block; overflow: hidden; border-radius: 14px; border: 1px solid var(--card-line); background: #fff;
+      box-shadow: 0 24px 60px rgba(25, 25, 28, 0.18), 0 4px 14px rgba(25, 25, 28, 0.08);
+    }
+    .tone-dark .shot-in {
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 6px rgba(245, 197, 66, 0.08);
+    }
+    .shot img { display: block; width: 100%; height: auto; }
+
+    /* Two-screen stage (ch-06 and ch-11): the main screenshot with a second
+       one tucked over its lower corner. Percentage margins resolve against
+       the figure's width, so the overlap holds at every size. --iar is the
+       screenshots' own aspect ratio; --ar, which the height cap above reads,
+       is the whole pair's (its height is 1.04 widths over --iar, or 1.07 for
+       ch-06, below). */
+    .shot.duo { display: grid; --ar: calc(var(--iar, 1.587) / 1.04); }
+    .duo > .shot-in { grid-area: 1 / 1; align-self: start; }
+    .duo > .shot-main { width: 84%; justify-self: end; }
+    .duo > .shot-sub {
+      position: relative; z-index: 1; width: 50%; justify-self: start;
+      margin-top: calc(54% / var(--iar, 1.587));
+      box-shadow: 0 0 0 4px #fff, 0 22px 50px rgba(25, 25, 28, 0.28);
+    }
+    .duo.mirror > .shot-main { justify-self: start; }
+    .duo.mirror > .shot-sub { justify-self: end; }
+    /* ch-06 only. At 50% the tucked Stocks screen ended at capture x 591 of
+       tab_amount_tally.png, inside the Cash in Hand panel, so cut-off text
+       (the end of the green BALANCE figure, the "0" of Outflows and the
+       rupee sign of the Amount header) stuck out along its right edge. At
+       53% the edge lands at capture x 643, (0.53 - 0.16) / 0.84 of 1460, in
+       the blank gutter between the Cash in Hand and Sales & receipts panels
+       (capture x 620 to 660). The pair is then 0.54 + 0.53 = 1.07 widths tall
+       over --iar, and --ar follows so the height cap still holds. */
+    #ch-06 .duo > .shot-sub { width: 53%; }
+    #ch-06 .shot.duo { --ar: calc(var(--iar, 1.587) / 1.07); }
+
+    /* Cropped screenshot (ch-08): shows one region of a larger capture.
+       --img-w is the capture's width; --crop-x, --crop-y, --crop-w and
+       --crop-h are the region, all in the capture's own pixels. Percentage
+       padding and margins resolve against the box's width, so the crop holds
+       at every size, and --ar on the figure is the region's aspect ratio. */
+    .crop-in {
+      position: relative; display: block; overflow: hidden; height: 0;
+      padding-top: calc(100% * var(--crop-h) / var(--crop-w));
+    }
+    .shot .crop-in img {
+      position: absolute; left: 0; top: 0; max-width: none; height: auto;
+      width: calc(100% * var(--img-w) / var(--crop-w));
+      margin-left: calc(-100% * var(--crop-x) / var(--crop-w));
+      margin-top: calc(-100% * var(--crop-y) / var(--crop-w));
+    }
+
+    /* ---------- Stat band (ch-07): a full-width break in the two-column rhythm ---------- */
+    .ch-intro { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 26px; margin-bottom: 26px; }
+    .band {
+      display: grid; gap: 18px 48px; align-items: center;
+      padding: clamp(20px, 3.4vw, 40px) clamp(18px, 3.4vw, 44px);
+      border-radius: 26px; border: 1px solid var(--chip-line);
+      background: linear-gradient(115deg, rgba(245, 197, 66, 0.14), rgba(245, 197, 66, 0.03) 58%, rgba(255, 255, 255, 0.02));
+    }
+    .band-stat { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+    .band-n {
+      font-size: clamp(96px, 14vw, 200px); font-weight: 800; line-height: 0.86; letter-spacing: -0.05em;
+      font-variant-numeric: tabular-nums;
+      background: var(--gold-grad); background-size: 220% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .band-l { max-width: 15ch; font-size: clamp(19px, 1.9vw, 26px); font-weight: 800; line-height: 1.2; color: var(--fg); }
+    .band-list { list-style: none; margin: 0; padding: 0; counter-reset: rep; columns: 2 118px; column-gap: 16px; }
+    .band-list li {
+      break-inside: avoid; counter-increment: rep; display: flex; align-items: baseline; gap: 8px;
+      padding: 8px 0; border-top: 1px solid rgba(245, 197, 66, 0.2);
+      font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--fg);
+    }
+    .band-list li::before {
+      content: counter(rep, decimal-leading-zero); flex: 0 0 auto; min-width: 2ch;
+      font-size: 12px; font-weight: 800; color: var(--gold-hi); font-variant-numeric: tabular-nums;
+    }
+    @media (min-width: 720px) {
+      .band-list { columns: 3 150px; column-gap: 26px; }
+      .band-list li { gap: 10px; font-size: 15px; }
+    }
+    @media (min-width: 960px) {
+      .ch-intro { gap: 5vh; margin-bottom: 0; }
+      .band { grid-template-columns: auto minmax(0, 1fr); }
+      .band-stat { flex-direction: column; align-items: flex-start; }
+      .band-list { columns: 4 150px; }
+    }
+
+    /* ---------- Flagship cards (from the learn.html highlights band) ---------- */
+    .hl-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+    @media (min-width: 720px) and (max-width: 959px) { .hl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 960px) { .hl-grid { gap: 4vh; } }
+    .hl-card {
+      display: flex; align-items: flex-start; gap: 14px; height: 100%;
+      background: var(--card); border: 1px solid var(--card-line); border-radius: 16px;
+      padding: 18px 20px; box-shadow: var(--card-shadow); color: var(--ink); text-decoration: none;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .hl-card:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(224, 164, 18, 0.18); border-color: var(--gold-mid); }
+    .hl-ico {
+      flex: 0 0 auto; width: 42px; height: 42px; border-radius: 11px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(245, 197, 66, 0.16); border: 1px solid rgba(224, 164, 18, 0.30); color: var(--gold-deep);
+    }
+    .hl-ico svg { width: 22px; height: 22px; display: block; }
+    .hl-card.wa .hl-ico { background: rgba(37, 129, 47, 0.12); border-color: rgba(28, 102, 36, 0.30); color: #1c6624; }
+    .hl-text { min-width: 0; }
+    .hl-title { display: block; font-size: 17px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.3; }
+    .hl-desc { display: block; margin-top: 4px; font-size: 14.5px; line-height: 1.5; color: var(--ink-soft); }
+
+    /* ---------- Salary cards (ch-09) ----------
+       Stands in for the Employees screenshot until it is recaptured: the four
+       cards learn.html names, as labels only (no figures, no sample data).
+       Two by two by default, four in a row on tablets, one per row under
+       380px (where "Deductions" no longer fits half the width). Static: no
+       animation, so reduced motion needs nothing extra. */
+    .pay {
+      display: flex; flex-direction: column; gap: 14px;
+      padding: clamp(14px, 2.4vw, 24px); border-radius: 22px;
+      background: rgba(255, 255, 255, 0.55); border: 1px solid var(--card-line); box-shadow: var(--card-shadow);
+    }
+    .pay-cap { margin: 0; font-size: 14.5px; font-weight: 700; line-height: 1.4; color: var(--fg-soft); text-wrap: balance; }
+    .pay-grid {
+      list-style: none; margin: 0; padding: 0;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+    }
+    .pay-tile {
+      display: flex; flex-direction: column; justify-content: space-between; gap: 18px; min-height: 118px;
+      padding: 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-line);
+      box-shadow: var(--card-shadow);
+    }
+    .pay-ico {
+      flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(245, 197, 66, 0.16); border: 1px solid rgba(224, 164, 18, 0.30); color: var(--gold-deep);
+    }
+    .pay-ico svg { width: 20px; height: 20px; display: block; }
+    .pay-l { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.25; color: var(--ink); }
+    /* Balance due is the figure the chapter is about, so it gets the ink tile. */
+    .pay-due { background: var(--ink); border-color: var(--ink); }
+    .pay-due .pay-l { color: #fff; }
+    .pay-due .pay-ico { background: rgba(245, 197, 66, 0.12); border-color: rgba(245, 197, 66, 0.4); color: var(--gold-hi); }
+    @media (max-width: 379px) {
+      .pay-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .pay-tile { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 0; padding: 12px 14px; }
+    }
+    @media (min-width: 720px) and (max-width: 959px) { .pay-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+    /* ---------- Closing ----------
+       The last screen. At the end of the page the band at its top (the top
+       padding, where ch-11 blends in) has scrolled up under the bar, so the
+       section is sized to the space between the bar and the footer (--foot-h)
+       plus that band, and two spacers share what is left above and below the
+       card, 16px or more each. The card then sits centred between the bar and
+       the footer. At 100vh tall the footer pushed it up against the bar: 14px
+       from it at 1366 x 768, and partly behind it at 1280 x 720. A window too
+       short for both the card and the footer grows the section instead, and
+       keeps 16px between the card and the footer. */
+    .closing {
+      position: relative; display: flex; flex-direction: column; text-align: center;
+      padding: var(--pad) 0 0;
+      min-height: calc(100vh - var(--bar-h) - var(--foot-h) + var(--pad));
+      min-height: calc(100svh - var(--bar-h) - var(--foot-h) + var(--pad));
+      background-color: var(--cream);
+      background-image:
+        radial-gradient(circle 520px at 50% 55%, rgba(245, 197, 66, 0.24), transparent 70%),
+        radial-gradient(circle 340px at 10% 85%, rgba(230, 179, 37, 0.18), transparent 72%),
+        linear-gradient(180deg, #fcf5e4 0, var(--cream) var(--pad));
+    }
+    .closing::before, .closing::after { content: ""; flex: 1 0 16px; }
+    .closing > .wrap { position: relative; z-index: 1; }
+    .closing-card {
+      position: relative; overflow: hidden; max-width: 860px; margin: 0 auto;
+      background: var(--ink); color: #f4f0e6; border-radius: 28px;
+      padding: clamp(32px, 6vw, 64px) clamp(22px, 5vw, 64px);
+      box-shadow: 0 30px 80px rgba(25, 25, 28, 0.35);
+    }
+    .closing-card::before {
+      content: ""; position: absolute; left: 50%; top: -220px; width: 520px; height: 420px; margin-left: -260px;
+      border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, rgba(245, 197, 66, 0.28), rgba(245, 197, 66, 0) 68%);
+    }
+    .closing-card > * { position: relative; }
+    .pill-dark { background: rgba(245, 197, 66, 0.12); border-color: rgba(245, 197, 66, 0.4); color: var(--gold-hi); }
+    .closing h2 {
+      margin: 0 0 14px; color: #fff;
+      font-size: clamp(34px, 5.4vw, 64px); line-height: 1.02; font-weight: 800; letter-spacing: -0.03em;
+    }
+    /* Body copy only. A bare ".closing p" (0,1,1) outranks ".pill" and
+       ".pill-dark" (0,1,0) and turned the "2026 Wrapped" pill into 19px body
+       text, so the pill is left out here. The recap names its element too, to
+       stay ahead of this rule's higher specificity. */
+    .closing p:not(.pill) { margin: 0 auto 14px; max-width: 52ch; color: #d9d4c6; font-size: clamp(16px, 1.6vw, 19px); }
+    .closing p.recap { margin-bottom: 30px; color: var(--gold-hi); font-weight: 700; font-size: 15px; }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 14px 26px;
+      border-radius: 12px; font-weight: 800; font-size: 16px; text-decoration: none;
+      transition: transform 0.08s ease, box-shadow 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn-gold {
+      border: 0; color: var(--gold-btn-text); background: var(--gold-grad); background-size: 220% 100%;
+      animation: sheen 2.4s ease-in-out infinite; box-shadow: 0 8px 22px rgba(224, 164, 18, 0.4);
+    }
+    .btn-gold:hover { transform: translateY(-1px); box-shadow: 0 12px 30px rgba(224, 164, 18, 0.55); }
+    .btn-ghost { color: #fff; border: 1px solid rgba(255, 255, 255, 0.55); background: transparent; }
+    .btn-ghost:hover { border-color: var(--gold-hi); color: var(--gold-hi); }
+    /* Phones: the card gives 44px to the badge lane, so the buttons take
+       slimmer side padding and type to keep "Read the full help document"
+       on one line at a 390px width. */
+    @media not all and (min-width: 720px) {
+      .closing-card { margin-right: var(--lane); }
+      .btn { width: 100%; padding: 14px 16px; font-size: 15px; }
+    }
+
+    /* ---------- Footer (same link set as the other site pages) ---------- */
+    .site-footer { background: var(--cream-deep); border-top: 1px solid var(--line); padding: 22px 0; }
+    .footer-inner {
+      display: flex; flex-wrap: wrap; gap: 6px 26px; justify-content: space-between; align-items: center;
+      padding-right: var(--lane);
+    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+    .footer-links a {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;
+      color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14.5px;
+    }
+    .footer-links a:hover { color: var(--gold-deep); }
+    .footer-copy { color: var(--ink-soft); font-size: 14px; }
+
+    /* ---------- Scroll reveal (only when html.fx is set) ---------- */
+    html.fx .rv {
+      opacity: 0; transform: translate3d(0, 28px, 0);
+      transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+      transition-delay: calc(var(--d, 0) * 80ms);
+    }
+    html.fx .shot.rv { transform: translate3d(0, 40px, 0) scale(0.97); }
+    html.fx .rv.in, html.fx .rv:focus-within { opacity: 1; transform: none; }
+
+    /* ---------- Reduced motion: no transforms, parallax or animated backgrounds ---------- */
+    @media (prefers-reduced-motion: reduce) {
+      html, html.fx { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .rv, html.fx .rv, html.fx .shot.rv { opacity: 1 !important; transform: none !important; }
+      .shot-in { transform: none !important; }
+      .badge-disc::after { display: none; }
+      .badge::before { opacity: 0.45; }
+      .hero::before { transform: none; }
+      .chip:hover, .hl-card:hover, .btn-gold:hover, .bar-link:hover { transform: none; }
+    }
+
+    @media print {
+      .progress, .dots, .badge, .skip, .scroll-cue { display: none !important; }
+      .topbar { position: static; }
+      .rv { opacity: 1 !important; transform: none !important; }
+      .ch-stage { position: static !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#ch-01">Skip to the first chapter</a>
+  <div class="progress" aria-hidden="true"><span></span></div>
+
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="index.html">
+        <img src="trident.png" alt="" width="34" height="34">
+        <span><span class="brand-name">Rasidhu POS</span><span class="brand-sub">Point of Sale</span></span>
+      </a>
+      <nav aria-label="Site">
+        <a class="bar-link" href="learn.html">Help document</a>
+      </nav>
+    </div>
+  </header>
+
+  <nav class="dots" aria-label="Chapters">
+    <button type="button" class="dot" data-target="ch-01"><span class="tip">01 Flagship features</span></button>
+    <button type="button" class="dot" data-target="ch-02"><span class="tip">02 Getting started</span></button>
+    <button type="button" class="dot" data-target="ch-03"><span class="tip">03 Billing</span></button>
+    <button type="button" class="dot" data-target="ch-04"><span class="tip">04 Purchase and Rate Change</span></button>
+    <button type="button" class="dot" data-target="ch-05"><span class="tip">05 Catalog</span></button>
+    <button type="button" class="dot" data-target="ch-06"><span class="tip">06 Daily operations</span></button>
+    <button type="button" class="dot" data-target="ch-07"><span class="tip">07 Reports</span></button>
+    <button type="button" class="dot" data-target="ch-08"><span class="tip">08 Invoicing and printing</span></button>
+    <button type="button" class="dot" data-target="ch-09"><span class="tip">09 Employees</span></button>
+    <button type="button" class="dot" data-target="ch-10"><span class="tip">10 Users and security</span></button>
+    <button type="button" class="dot" data-target="ch-11"><span class="tip">11 Sync, backup and updates</span></button>
+    <button type="button" class="dot" data-target="wrap-up"><span class="tip">Wrap-up</span></button>
+  </nav>
+
+  <!-- The travelling logo badge: decorative, so hidden from assistive tech. -->
+  <div class="badge" id="badge" aria-hidden="true">
+    <span class="badge-ring"><span class="badge-disc"><img src="trident.png" alt="" width="40" height="40"></span></span>
+  </div>
+
+  <main id="main">
+
+    <section class="hero" id="top" data-sec data-side="r" aria-labelledby="hero-title">
+      <div class="wrap">
+        <div class="hero-inner">
+          <span class="hero-logo rv" aria-hidden="true"><img src="trident.png" alt="" width="124" height="124"><span class="sweep"></span></span>
+          <p class="pill rv" style="--d:1">Feature showcase</p>
+          <h1 id="hero-title" class="rv" style="--d:2">RasidhuPOS <span class="yr">2026 Wrapped</span></h1>
+          <p class="promise rv" style="--d:3">What RasidhuPOS can do, tab by tab, one scroll at a time.</p>
+          <ul class="hero-stats rv" style="--d:4" aria-label="RasidhuPOS in numbers">
+            <li><span class="n">11</span><span class="l">tabs in one window</span></li>
+            <li><span class="n">16</span><span class="l">report types</span></li>
+            <li><span class="n">7</span><span class="l">settings groups</span></li>
+            <li><span class="n">26</span><span class="l">help topics</span></li>
+          </ul>
+          <a class="scroll-cue rv" style="--d:5" href="#ch-01"><span>Scroll<span class="sr-only"> to the flagship features</span></span><span class="chev" aria-hidden="true"></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 Flagship features: the six highlight cards from learn.html -->
+    <section class="chapter lane-l" id="ch-01" data-sec data-side="l" aria-labelledby="ch-01-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">01</span><p class="ch-kicker">The highlights</p></div>
+            <h2 id="ch-01-title" tabindex="-1">Flagship features</h2>
+          </div>
+          <p class="stat rv" style="--d:1"><span class="stat-n">6</span><span class="stat-l">highlights to start the tour</span></p>
+          <p class="ch-summary rv" style="--d:2">Start with the six highlights: bills sent on WhatsApp, a UPI QR on every bill, editable bills, cloud sync, the Android app and reports across every shop.</p>
+        </div>
+        <div class="ch-copy">
+          <ul class="hl-grid">
+            <li class="rv"><a class="hl-card wa" href="learn.html#billing">
+              <span class="hl-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.6a8 8 0 0 1-11.9 7L3.5 20l1.5-4.9a8 8 0 1 1 15.5-3.5z"/><circle cx="8.7" cy="11.4" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="11.4" r="1" fill="currentColor" stroke="none"/><circle cx="15.3" cy="11.4" r="1" fill="currentColor" stroke="none"/></svg></span>
+              <span class="hl-text"><span class="hl-title">Bills sent on WhatsApp</span><span class="hl-desc">Save a delivery bill and it goes to the customer on WhatsApp on its own, the bill image and all, hands-free.</span></span>
+            </a></li>
+            <li class="rv"><a class="hl-card" href="learn.html#settings-shop">
+              <span class="hl-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="M14 14.5h3M14 17.5h2M14 20.5h5M19 14.5v3.5M21 18v3"/></svg></span>
+              <span class="hl-text"><span class="hl-title">Pay by QR on every bill</span><span class="hl-desc">Print your own UPI QR on the bill so customers pay by scanning, no cash to count.</span></span>
+            </a></li>
+            <li class="rv"><a class="hl-card" href="learn.html#billing">
+              <span class="hl-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21H14"/><path d="M14 3v5h5"/><path d="M8 12h5M8 15.5h3"/><path d="M19 13.4l1.9 1.9-4.8 4.8-2.5.5.5-2.5 4.9-4.7z"/></svg></span>
+              <span class="hl-text"><span class="hl-title">Editable bills</span><span class="hl-desc">Fix a saved bill anytime and it keeps its original number, with every change logged.</span></span>
+            </a></li>
+            <li class="rv"><a class="hl-card" href="learn.html#cloud-sync">
+              <span class="hl-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.3 18A4.3 4.3 0 0 1 7 9.4 5.5 5.5 0 0 1 17.7 10 3.75 3.75 0 0 1 17.5 18H7.3z"/><path d="M12 10.8v6.4M9.8 13l2.2-2.2 2.2 2.2M9.8 15l2.2 2.2 2.2-2.2"/></svg></span>
+              <span class="hl-text"><span class="hl-title">Cloud sync, always on</span><span class="hl-desc">Every change backs up to your Google account and reaches your other machines automatically.</span></span>
+            </a></li>
+            <li class="rv"><a class="hl-card" href="learn.html#cloud-sync">
+              <span class="hl-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.3"/><path d="M11 18.7h2"/><path d="M9.4 10.2a3 3 0 0 1 5.1-1.4l.9.9M14.6 12.3a3 3 0 0 1-5.1 1.4l-.9-.9"/><path d="M15.4 6.9v2.3h-2.3M8.6 15.6v-2.3h2.3"/></svg></span>
+              <span class="hl-text"><span class="hl-title">Your shop on mobile</span><span class="hl-desc">The Android app signs into the same account, so your counter travels with you, in sync.</span></span>
+            </a></li>
+            <li class="rv"><a class="hl-card" href="learn.html#reports">
+              <span class="hl-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><rect x="7" y="12" width="2.6" height="5" rx="0.5"/><rect x="11.7" y="8.5" width="2.6" height="8.5" rx="0.5"/><rect x="16.4" y="10.5" width="2.6" height="6.5" rx="0.5"/></svg></span>
+              <span class="hl-text"><span class="hl-title">Reports across every shop</span><span class="hl-desc">Roll up sales, stock and profit for one shop or all of them in a single dashboard.</span></span>
+            </a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html"><span>The highlights in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 Getting started: getting-started, sign-in, settings, settings-appearance, settings-system -->
+    <section class="chapter flip lane-r" id="ch-02" data-sec data-side="r" aria-labelledby="ch-02-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">02</span><p class="ch-kicker">Getting started</p></div>
+            <h2 id="ch-02-title" tabindex="-1"><span class="ph">Every setting,</span> <br><span class="ph">one search away</span></h2>
+          </div>
+          <figure class="shot rv" style="--ar:1.436"><span class="shot-in"><img src="img/learn/settings_00_overview.png" width="1120" height="780" loading="lazy" decoding="async" alt="The Settings dialog, with the Search settings... box and the page tree on the left, and the OK, Cancel and Apply buttons at the bottom"></span></figure>
+        </div>
+        <div class="ch-copy">
+          <p class="stat rv"><span class="stat-n">7</span><span class="stat-l">settings groups, from Shop &amp; Billing to About</span></p>
+          <p class="ch-summary rv">RasidhuPOS runs your shop counter from one window, with a tab bar down the left and a status bar along the bottom. Every option lives in one searchable Settings dialog.</p>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#getting-started">Report an Issue from the bottom bar</a></li>
+            <li class="rv"><a class="chip" href="learn.html#sign-in">Your own login, with a password or PIN</a></li>
+            <li class="rv"><a class="chip" href="learn.html#sign-in">Update to the latest version before you sign in</a></li>
+            <li class="rv"><a class="chip" href="learn.html#settings">Search settings... jumps to any option</a></li>
+            <li class="rv"><a class="chip" href="learn.html#settings-appearance">Light or dark theme, tabs renamed or hidden</a></li>
+            <li class="rv"><a class="chip" href="learn.html#settings-system">Diagnostics and Performance mode</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#getting-started"><span>How the app is organised, in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 Billing: billing -->
+    <section class="chapter tone-dark lane-l" id="ch-03" data-sec data-side="l" aria-labelledby="ch-03-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">03</span><p class="ch-kicker">Billing</p></div>
+            <h2 id="ch-03-title" tabindex="-1"><span class="ph">Ring it up.</span> <br><span class="ph">Print it. Share it.</span></h2>
+          </div>
+          <!-- tab_billing.png is a v1.5.13 capture that predates the Send to
+               WhatsApp box and the draft tabs, so the headline, stat, summary
+               and alt stick to what it shows: the Customer and Wholesale
+               choice, and the Delivery, Discount and Print bill boxes beside
+               Save bill. WhatsApp is named only as something a bill can also
+               do, never as a box on screen. After recapturing it
+               (build_tools/capture_learn_screens.py --only billing, on a real
+               display) the summary can name the Send to WhatsApp box again and
+               the stat can lead with the 20 drafts. -->
+          <figure class="shot rv" style="--ar:1.587"><span class="shot-in"><img src="img/learn/tab_billing.png" width="1460" height="920" loading="lazy" decoding="async" alt="The Billing tab in Customer mode, with the item entry row, a large live total, the Recent bills list, and the Delivery, Discount and Print bill boxes beside the Save bill button"></span></figure>
+        </div>
+        <div class="ch-copy">
+          <p class="stat rv"><span class="stat-n">2</span><span class="stat-l">bill types, Customer and Wholesale, each with its own number series</span></p>
+          <p class="ch-summary rv">The Billing tab rings up walk-in and wholesale sales, takes cash and UPI payments, and prints, saves or shares each bill. The Delivery, Discount and Print bill boxes sit beside Save bill, and a delivery bill can also go to the customer on WhatsApp when you save it.</p>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#billing">Bills sent on WhatsApp</a></li>
+            <li class="rv"><a class="chip" href="learn.html#billing">New bill parks a draft tab, up to 20 per shop</a></li>
+            <li class="rv"><a class="chip" href="learn.html#billing">Edit bill keeps the original number</a></li>
+            <li class="rv"><a class="chip" href="learn.html#billing">Type an Amount, get the quantity</a></li>
+            <li class="rv"><a class="chip" href="learn.html#billing">+ Add wholesale customer without leaving the bill</a></li>
+            <li class="rv"><a class="chip" href="learn.html#billing">Up to 8 bills in one combined image</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#billing"><span>Billing in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 Purchase and Rate Change: purchase, rate-change -->
+    <section class="chapter flip lane-r" id="ch-04" data-sec data-side="r" aria-labelledby="ch-04-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">04</span><p class="ch-kicker">Purchase and Rate Change</p></div>
+            <h2 id="ch-04-title" tabindex="-1"><span class="ph">Stock in, prices set,</span> <br><span class="ph">every change logged</span></h2>
+          </div>
+          <figure class="shot rv" style="--ar:1.587"><span class="shot-in"><img src="img/learn/tab_purchase.png" width="1460" height="920" loading="lazy" decoding="async" alt="The Purchase tab, with the ledger cards They owe us, We owe them, This bill, We paid and Closing above the item entry row"></span></figure>
+        </div>
+        <div class="ch-copy">
+          <p class="stat rv"><span class="stat-n">5</span><span class="stat-l">supplier ledger cards, updated live</span></p>
+          <p class="ch-summary rv">The Purchase tab records stock bought from suppliers and keeps a running ledger of what you owe. Rate Change is the one place to change selling prices, with every change logged.</p>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#purchase">They owe us, We owe them and Closing, live</a></li>
+            <li class="rv"><a class="chip" href="learn.html#purchase">A hint with the last rate you paid</a></li>
+            <li class="rv"><a class="chip" href="learn.html#purchase">Purchase drafts that survive a restart</a></li>
+            <li class="rv"><a class="chip" href="learn.html#rate-change">Each new price confirmed with the admin password</a></li>
+            <li class="rv"><a class="chip" href="learn.html#rate-change">New prices never change saved bills</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#purchase"><span>Purchase in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 Catalog: catalog-items, catalog-parties -->
+    <section class="chapter lane-l" id="ch-05" data-sec data-side="l" aria-labelledby="ch-05-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">05</span><p class="ch-kicker">Catalog</p></div>
+            <h2 id="ch-05-title" tabindex="-1"><span class="ph">One catalog</span> <br><span class="ph">for the whole account</span></h2>
+          </div>
+          <figure class="shot rv" style="--ar:1.436"><span class="shot-in"><img src="img/learn/settings__Items.png" width="1120" height="780" loading="lazy" decoding="async" alt="The Items page in Settings, listing each item's number, name, unit, sale price and purchase price, with the + Add item and Set HSN / GST buttons"></span></figure>
+        </div>
+        <div class="ch-copy">
+          <p class="stat rv"><span class="stat-n">1</span><span class="stat-l">item list for the whole account</span></p>
+          <p class="ch-summary rv">Items are your product list, looked up by Item # in Billing and Purchase. Wholesale customers and suppliers are saved accounts whose running balance carries over from bill to bill.</p>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#catalog-items">+ Add item with Sale &#8377; and Purchase &#8377; prices</a></li>
+            <li class="rv"><a class="chip" href="learn.html#catalog-items">Set HSN / GST for GST invoices</a></li>
+            <li class="rv"><a class="chip" href="learn.html#catalog-parties">Each shop keeps its own running balance</a></li>
+            <li class="rv"><a class="chip" href="learn.html#catalog-parties">Walk-in customers need no account</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#catalog-items"><span>Items in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 Daily operations: stocks, expenses, amount-tally, daily-sales.
+         Two screens: Stocks is tucked over the lower left of Amount Tally,
+         which keeps the Total A, Total B and SHORTAGE panels in view. -->
+    <section class="chapter flip lane-r" id="ch-06" data-sec data-side="r" aria-labelledby="ch-06-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">06</span><p class="ch-kicker">Daily operations</p></div>
+            <h2 id="ch-06-title" tabindex="-1"><span class="ph">Every day,</span> <br><span class="ph">counted and closed</span></h2>
+          </div>
+          <figure class="shot duo rv" style="--iar:1.587">
+            <span class="shot-in shot-main"><img src="img/learn/tab_amount_tally.png" width="1460" height="920" loading="lazy" decoding="async" alt="The Amount Tally tab comparing Total A with Total B, with a red SHORTAGE banner"></span>
+            <span class="shot-in shot-sub" data-depth="1.8"><img src="img/learn/tab_stocks.png" width="1460" height="920" loading="lazy" decoding="async" alt="The Stocks tab, a daily stock workbook with the UNITS and AMOUNT tabs, each item's Stock and Sinkage, and the Sinkage today card"></span>
+          </figure>
+        </div>
+        <div class="ch-copy">
+          <p class="stat rv"><span class="stat-n">3</span><span class="stat-l">tally results: CORRECT&nbsp;AMOUNT, EXCESS or SHORTAGE</span></p>
+          <p class="ch-summary rv">Stocks works out each day's stock loss, Expenses tracks cash and UPI spending, and Amount Tally checks the day's cash at close. The Quick Report chip opens a one-day sales snapshot from anywhere.</p>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#stocks">Sinkage worked out for you</a></li>
+            <li class="rv"><a class="chip" href="learn.html#expenses">Cash and UPI spending by category</a></li>
+            <li class="rv"><a class="chip" href="learn.html#amount-tally">Closing cash carries forward to tomorrow</a></li>
+            <li class="rv"><a class="chip" href="learn.html#daily-sales">Quick Report for Retail, Wholesale and Total</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#amount-tally"><span>Amount Tally in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 Reports: reports. The heading and a full-width stat band listing all
+         16 report types (names exactly as in learn.html) open the chapter,
+         then the usual screenshot and copy follow. -->
+    <section class="chapter tone-dark lane-l" id="ch-07" data-sec data-side="l" aria-labelledby="ch-07-title">
+      <div class="wrap ch-intro">
+        <div class="ch-head rv">
+          <div class="ch-meta"><span class="ch-num" aria-hidden="true">07</span><p class="ch-kicker">Reports</p></div>
+          <h2 id="ch-07-title" tabindex="-1"><span class="ph">Every number,</span> <br><span class="ph">any range, any shop</span></h2>
+        </div>
+        <div class="band rv" style="--d:1">
+          <p class="band-stat"><span class="band-n">16</span><span class="band-l">report types to run, chart and export</span></p>
+          <ol class="band-list" role="list">
+            <li>Sales (bills)</li>
+            <li>Purchases</li>
+            <li>Stock + wastage + valuation</li>
+            <li>Party ledger</li>
+            <li>Supplier ledger statement</li>
+            <li>Profit &amp; Loss</li>
+            <li>Expense by category</li>
+            <li>Cash &amp; UPI accounts</li>
+            <li>Day-end tally sheet</li>
+            <li>Weekly purchase by category</li>
+            <li>Items Sold (aggregate)</li>
+            <li>Item-wise sales (customer vs wholesale)</li>
+            <li>Item-wise P/L</li>
+            <li>Item&nbsp;List / Rate&nbsp;Card</li>
+            <li>Employee salary</li>
+            <li>Employee ledger (detail)</li>
+          </ol>
+        </div>
+      </div>
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <figure class="shot rv" style="--ar:1.587"><span class="shot-in"><img src="img/learn/tab_reports.png" width="1460" height="920" loading="lazy" decoding="async" alt="The Reports tab showing a Sales (bills) report for All shops, with the Search columns, Filter, Undock and Export buttons"></span></figure>
+        </div>
+        <div class="ch-copy">
+          <p class="ch-summary rv">The Reports tab queries, charts and exports every business report for any date range and any shop. The Overview sub-tab adds a cross-shop dashboard with KPI cards and charts.</p>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#reports">Profit &amp; Loss that counts stock in hand</a></li>
+            <li class="rv"><a class="chip" href="learn.html#reports">PDF, Excel, CSV or Copy as image</a></li>
+            <li class="rv"><a class="chip" href="learn.html#reports">A Monthly workbook in one Excel file</a></li>
+            <li class="rv"><a class="chip" href="learn.html#reports">Email reports to your auditor</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#reports"><span>Reports in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 Invoicing: invoicing, settings-shop -->
+    <section class="chapter flip lane-r" id="ch-08" data-sec data-side="r" aria-labelledby="ch-08-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">08</span><p class="ch-kicker">Invoicing and printing</p></div>
+            <h2 id="ch-08-title" tabindex="-1"><span class="ph">Your bill,</span> <br><span class="ph">designed your way</span></h2>
+          </div>
+          <!-- tab_invoicing.png overprints the lower half of its receipt
+               preview (Date and Time collide, Discount runs into the amounts
+               above Net Amount, the QR code covers the Eggs line), so the
+               figure shows a crop of it: the designer controls and the clean
+               head of the preview, capture pixels x 212 to 1097 and y 0 to 379
+               (it ends in the blank rows just above the Date line, and leaves
+               out the side bar). After recapturing it with a clean layout
+               (build_tools/capture_learn_screens.py --only invoicing, on a
+               real display), drop the crop-in span and the crop values, set
+               --ar back to 1.587 and rewrite the alt for the full screen. -->
+          <figure class="shot rv" style="--ar:2.332; --img-w:1460; --crop-x:212; --crop-y:0; --crop-w:886; --crop-h:380"><span class="shot-in"><span class="crop-in"><img src="img/learn/tab_invoicing.png" width="1460" height="920" loading="lazy" decoding="async" alt="The Invoicing tab bill designer, with Invoice format set to 88mm Thermal Receipt, the Item prices already include GST (MRP-style) box ticked, the Customer Sale Bill, Wholesale Sale Bill and Purchase Bill tabs, and the top of the live preview showing the shop name and address"></span></span></figure>
+        </div>
+        <div class="ch-copy">
+          <p class="stat rv"><span class="stat-n">3</span><span class="stat-l">bill layouts: Customer&nbsp;Sale&nbsp;Bill, Wholesale&nbsp;Sale&nbsp;Bill and Purchase&nbsp;Bill</span></p>
+          <p class="ch-summary rv">The Invoicing tab is a bill designer with a live preview, where you drag, resize and edit every element of your printed bill. Shop &amp; Billing settings hold your shop details, UPI QR, numbering and tax.</p>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#invoicing">Drag, resize and edit on the live preview</a></li>
+            <li class="rv"><a class="chip" href="learn.html#invoicing">88mm Thermal Receipt or A4&nbsp;letter-pad</a></li>
+            <li class="rv"><a class="chip" href="learn.html#invoicing">Ink intensity from 0 to 100%</a></li>
+            <li class="rv"><a class="chip" href="learn.html#settings-shop">Your UPI QR printed on bills</a></li>
+            <li class="rv"><a class="chip" href="learn.html#settings-shop">Daily, financial-year or continuous numbering</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#invoicing"><span>Invoicing and bill design in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 Employees: employees. No screenshot for now: tab_hr.png is an old
+         v1.5.13 empty-state capture (No employees yet, blank salary cards, the
+         Add employee button clipped), so this chapter is laid out like ch-01:
+         the stat and summary sit in the stage, and the copy column opens with
+         a CSS stand-in for the four salary cards learn.html names (labels
+         only, no figures). After recapturing it with seeded staff
+         (build_tools/capture_learn_screens.py --only hr, on a real display; hr
+         is its NAV_ITEMS key), put a figure back under the heading (class
+         "shot rv", style "--ar:1.587", the img at 1460 x 920, lazy, with an
+         alt that describes the filled screen), move the stat and summary back
+         to the top of the copy column, and drop the .pay block and its CSS. -->
+    <section class="chapter lane-l" id="ch-09" data-sec data-side="l" aria-labelledby="ch-09-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">09</span><p class="ch-kicker">Employees</p></div>
+            <h2 id="ch-09-title" tabindex="-1"><span class="ph">Pay your team,</span> <br><span class="ph">see what is due</span></h2>
+          </div>
+          <p class="stat rv" style="--d:1"><span class="stat-n">2</span><span class="stat-l">ways to pay: Daily&nbsp;rate or Monthly&nbsp;salary</span></p>
+          <p class="ch-summary rv" style="--d:2">The Employees tab is a simple payroll tracker. It logs attendance, deductions and payouts, and always shows the balance still due.</p>
+        </div>
+        <div class="ch-copy">
+          <div class="pay rv">
+            <p class="pay-cap">Pick an employee to see these four cards</p>
+            <ul class="pay-grid" role="list">
+              <li class="pay-tile"><span class="pay-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/></svg></span><span class="pay-l">Salary earned</span></li>
+              <li class="pay-tile"><span class="pay-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 12h7.6"/></svg></span><span class="pay-l">Deductions</span></li>
+              <li class="pay-tile"><span class="pay-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.4 12.3l2.5 2.5 4.8-5.1"/></svg></span><span class="pay-l">Salary paid</span></li>
+              <li class="pay-tile pay-due"><span class="pay-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.6V12l3 2"/></svg></span><span class="pay-l">Balance due</span></li>
+            </ul>
+          </div>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#employees">Attendance, Permission hours and Deduction &#8377;</a></li>
+            <li class="rv"><a class="chip" href="learn.html#employees">Payouts booked as Salary&nbsp;expenses</a></li>
+            <li class="rv"><a class="chip" href="learn.html#employees">Mark attendance or Record payout for several at once</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#employees"><span>Employees in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 Users and security: settings-users, two-factor, audit-log -->
+    <section class="chapter flip tone-dark lane-r" id="ch-10" data-sec data-side="r" aria-labelledby="ch-10-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">10</span><p class="ch-kicker">Users and security</p></div>
+            <h2 id="ch-10-title" tabindex="-1"><span class="ph">Locked down.</span> <br><span class="ph">On the record.</span></h2>
+          </div>
+          <figure class="shot rv" style="--ar:1.587"><span class="shot-in"><img src="img/learn/tab_audit_log.png" width="1460" height="920" loading="lazy" decoding="async" alt="The Audit Log tab, a timeline of who created or changed what, with User, Action and Type filters"></span></figure>
+        </div>
+        <div class="ch-copy">
+          <p class="stat rv"><span class="stat-n">3</span><span class="stat-l">account roles: owner, admin and cashier</span></p>
+          <p class="ch-summary rv">Each person gets their own login, and the owner account can be protected with a 6-digit two-factor code. The Audit Log shows who changed what, and from which shop.</p>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#settings-users">Choose which tabs each role can open</a></li>
+            <li class="rv"><a class="chip" href="learn.html#settings-users">Owner password prompts for sensitive actions</a></li>
+            <li class="rv"><a class="chip" href="learn.html#two-factor">Two-factor sign-in with Google&nbsp;Authenticator</a></li>
+            <li class="rv"><a class="chip" href="learn.html#audit-log">Restore a deleted or cancelled record</a></li>
+            <li class="rv"><a class="chip" href="learn.html#audit-log">Before / after detail for each entry</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#audit-log"><span>Audit Log in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 Sync, backup and updates: cloud-sync, sync-sharing, settings-data, updates, subscription.
+         Two screens, mirrored: Software updates is tucked over the empty lower
+         right of the Cloud sync page. -->
+    <section class="chapter lane-l" id="ch-11" data-sec data-side="l" aria-labelledby="ch-11-title">
+      <div class="wrap ch-grid">
+        <div class="ch-stage">
+          <div class="ch-head rv">
+            <div class="ch-meta"><span class="ch-num" aria-hidden="true">11</span><p class="ch-kicker">Sync, backup and updates</p></div>
+            <h2 id="ch-11-title" tabindex="-1"><span class="ph">Synced, backed up</span> <br><span class="ph">and up to date</span></h2>
+          </div>
+          <figure class="shot duo mirror rv" style="--iar:1.436">
+            <span class="shot-in shot-main"><img src="img/learn/settings__Cloud_sync.png" width="1120" height="780" loading="lazy" decoding="async" alt="The Cloud sync page in Settings, with Enable cloud sync, Sync now and Sign in with Google..."></span>
+            <span class="shot-in shot-sub" data-depth="1.8"><img src="img/learn/settings__Software_updates.png" width="1120" height="780" loading="lazy" decoding="async" alt="The Software updates page in Settings, showing the installed version and a button to check for updates"></span>
+          </figure>
+        </div>
+        <div class="ch-copy">
+          <p class="stat rv"><span class="stat-n">4</span><span class="stat-l">lists you can share across shops or keep to one shop</span></p>
+          <p class="ch-summary rv">Offline-first cloud sync writes every change to a Google Sheet on your Google account, so your other shops and machines stay in sync. RasidhuPOS also checks for a newer version and applies it for you, with your data untouched.</p>
+          <ul class="chips">
+            <li class="rv"><a class="chip" href="learn.html#cloud-sync">Works offline, uploads when the connection returns</a></li>
+            <li class="rv"><a class="chip" href="learn.html#sync-sharing">Shared across shops or Only&nbsp;this&nbsp;shop</a></li>
+            <li class="rv"><a class="chip" href="learn.html#sync-sharing">Product prices shared or set per shop</a></li>
+            <li class="rv"><a class="chip" href="learn.html#settings-data">Recover lost data after a reinstall</a></li>
+            <li class="rv"><a class="chip" href="learn.html#updates">Bills, items and settings carry over on update</a></li>
+            <li class="rv"><a class="chip" href="learn.html#subscription">One subscription for desktop and Android</a></li>
+          </ul>
+          <a class="ch-more rv" href="learn.html#cloud-sync"><span>Cloud sync in the help document<span aria-hidden="true">&nbsp;&rsaquo;</span></span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing" id="wrap-up" data-sec data-side="r" aria-labelledby="wrap-title">
+      <div class="wrap">
+        <div class="closing-card rv">
+          <p class="pill pill-dark">2026 Wrapped</p>
+          <h2 id="wrap-title" tabindex="-1">That is a wrap.</h2>
+          <p>The help document walks through every tab and setting, with screenshots and step-by-step guides.</p>
+          <p class="recap">26 topics, 11 tabs and 16 report types, all in one place.</p>
+          <div class="cta-row">
+            <a class="btn btn-gold" href="learn.html">Read the full help document</a>
+            <a class="btn btn-ghost" href="index.html">Back to home</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <nav class="footer-links" aria-label="Footer">
+        <a href="index.html">Plans</a><a href="learn.html">Learn</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="refund.html">Refund</a><a href="contact.html">Contact</a>
+      </nav>
+      <div class="footer-copy">&copy; 2026 RasidhuPOS</div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+      var d = document, w = window, root = d.documentElement;
+      var badge = d.getElementById("badge");
+      function stripMotion() { root.className = root.className.replace(/\b(fx|tb)\b/g, " "); }
+      function parkBadge() { if (badge) { badge.classList.remove("live"); badge.style.transform = ""; } }
+      try {
+        var rm = false;
+        try { rm = !!(w.matchMedia && w.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
+        /* The head failsafe strips tb and fx when this script starts late (a
+           slow load). Restore tb when motion is allowed, so the badge still
+           travels and the phone lanes follow it; fx stays off, so nothing that
+           is already showing hides again. */
+        if (!rm && !/\btb\b/.test(root.className)) { root.className += " tb"; }
+        var slice = Array.prototype.slice;
+        function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function easeIO(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+        function easeSine(t) { return -(Math.cos(Math.PI * t) - 1) / 2; }
+
+        /* ---- Reveal on scroll (fade + slide). Without fx everything is already visible. ---- */
+        var revs = slice.call(d.querySelectorAll(".rv"));
+        function revealAll() { revs.forEach(function (el) { el.classList.add("in"); }); }
+        if (/\bfx\b/.test(root.className) && "IntersectionObserver" in w) {
+          var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+              if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
+            });
+          }, { rootMargin: "0px 0px -6% 0px", threshold: 0.08 });
+          revs.forEach(function (el) { io.observe(el); });
+        } else {
+          revealAll();
+        }
+
+        var secs = slice.call(d.querySelectorAll("[data-sec]"));
+        var bar = d.querySelector(".topbar");
+        var prog = d.querySelector(".progress span");
+        var wrapRef = d.querySelector("main .wrap");
+        var dotsNav = d.querySelector(".dots");
+        var dots = slice.call(d.querySelectorAll(".dot"));
+        var shots = slice.call(d.querySelectorAll(".shot-in")).map(function (el) {
+          return {
+            el: el, i: secs.indexOf(el.closest ? el.closest("[data-sec]") : null),
+            /* A tucked-in second screenshot drifts further, for depth. */
+            k: parseFloat(el.getAttribute("data-depth")) || 1
+          };
+        }).filter(function (o) { return o.i >= 0; });
+
+        /* ---- Travelling badge path ----
+           Every screen (hero, chapters, closing) owns one gutter (data-side).
+           While a screen is in view the badge glides down its own gutter from
+           LAND to the next HOP height. Between two screens it rides the centre
+           of the empty band that joins them (the section boundary) from HOP,
+           low on screen, up to LAND, high on screen, easing across to the
+           other gutter, so it never passes over text. Heights are fractions
+           of the strip between the top bar and the bottom edge. */
+        var START = 0.62, END = 0.46;
+        var HOP = [0.80, 0.86, 0.74, 0.90, 0.78, 0.84, 0.72, 0.88, 0.76, 0.82, 0.70, 0.86];
+        var LAND = [0.22, 0.14, 0.30, 0.18, 0.26, 0.12, 0.28, 0.16, 0.24, 0.20, 0.32, 0.18];
+        function hopAt(k) { return HOP[k % HOP.length]; }
+        function landAt(k) { return LAND[k % LAND.length]; }
+
+        function lanes(W, size) {
+          var r = wrapRef ? wrapRef.getBoundingClientRect() : { left: 16, right: W - 16 };
+          var gl = r.left, gr = W - r.right, L = 8, R = W - 8 - size;
+          if (gl >= size + 16) { L = clamp((gl - size) / 2, 8, gl - size - 8); }
+          if (gr >= size + 16) {
+            var lo = r.right + 8, hi = W - 8 - size;
+            if (dotsNav && dotsNav.getClientRects().length) {
+              hi = Math.min(hi, dotsNav.getBoundingClientRect().left - 8 - size);
+            }
+            R = hi >= lo ? lo + (hi - lo) / 2 : lo;
+          }
+          return { l: L, r: R };
+        }
+
+        function moveBadge(rects, H, W, sy, maxY) {
+          var size = badge.offsetWidth || 56;
+          var top = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+          var yMin = top + 12 + size / 2, yMax = Math.max(yMin, H - 12 - size / 2);
+          function Y(f) { return yMin + f * (yMax - yMin); }
+          var ln = lanes(W, size);
+          function X(i) { return secs[i].getAttribute("data-side") === "l" ? ln.l : ln.r; }
+          var n = rects.length, x, y, k, s;
+          for (k = 0; k < n - 1; k++) {
+            var B = rects[k].bottom, hp = Y(hopAt(k)), ld = Y(landAt(k));
+            if (B <= hp && B >= ld) {
+              x = lerp(X(k), X(k + 1), easeIO(hp > ld ? (hp - B) / (hp - ld) : 1));
+              y = B;
+              break;
+            }
+          }
+          if (x === undefined) {
+            s = 0;
+            while (s < n - 1 && rects[s].bottom < Y(landAt(s))) { s++; }
+            var a = s === 0 ? sy : Y(landAt(s - 1)) - rects[s - 1].bottom;
+            var b = s === n - 1 ? maxY - sy : rects[s].bottom - Y(hopAt(s));
+            a = Math.max(0, a); b = Math.max(0, b);
+            var u = (a + b) > 0 ? a / (a + b) : 1;
+            var y0 = s === 0 ? Y(START) : Y(landAt(s - 1));
+            var y1 = s === n - 1 ? Y(END) : Y(hopAt(s));
+            x = X(s);
+            y = lerp(y0, y1, easeSine(u));
+          }
+          x = clamp(x, 8, Math.max(8, W - 8 - size));
+          y = clamp(y, yMin, yMax);
+          badge.style.transform = "translate3d(" + x.toFixed(1) + "px," + (y - size / 2).toFixed(1) + "px,0)";
+          if (!badge.classList.contains("live")) { badge.classList.add("live"); }
+        }
+
+        var lastAct = -1;
+        function setActive(i) {
+          if (i === lastAct) { return; }
+          lastAct = i;
+          var id = secs[i] ? secs[i].id : "";
+          dots.forEach(function (bt) {
+            var on = bt.getAttribute("data-target") === id;
+            bt.classList.toggle("on", on);
+            if (on) { bt.setAttribute("aria-current", "true"); } else { bt.removeAttribute("aria-current"); }
+          });
+        }
+
+        /* ---- One read-then-write pass per animation frame ---- */
+        var ticking = false;
+        function frame() {
+          ticking = false;
+          var H = w.innerHeight || root.clientHeight;
+          var W = root.clientWidth || w.innerWidth;
+          var sy = w.pageYOffset || root.scrollTop || 0;
+          var maxY = Math.max(0, root.scrollHeight - H);
+          var p = maxY > 0 ? clamp(sy / maxY, 0, 1) : 0;
+          var rects = secs.map(function (el) { return el.getBoundingClientRect(); });
+          var act = 0, probe = H * 0.45;
+          for (var i = 0; i < rects.length; i++) { if (rects[i].top <= probe) { act = i; } }
+          setActive(act);
+          if (prog) {
+            if (rm) { prog.style.transform = "none"; prog.style.width = (p * 100).toFixed(2) + "%"; }
+            else { prog.style.width = ""; prog.style.transform = "scaleX(" + p.toFixed(4) + ")"; }
+          }
+          if (rm) { return; }
+          for (var j = 0; j < shots.length; j++) {
+            var r = rects[shots[j].i];
+            if (r.bottom < 0 || r.top > H) { continue; }
+            var cp = clamp((H - r.top) / (H + r.height), 0, 1);
+            shots[j].el.style.transform = "translate3d(0," + ((0.5 - cp) * 32 * shots[j].k).toFixed(1) + "px,0)";
+          }
+          /* Steer only while tb is set: the phone text lanes follow the badge
+             only then, so without tb it must rest in its corner. */
+          if (badge) {
+            if (/\btb\b/.test(root.className)) { moveBadge(rects, H, W, sy, maxY); } else { parkBadge(); }
+          }
+        }
+        function request() { if (!ticking) { ticking = true; w.requestAnimationFrame(frame); } }
+
+        dots.forEach(function (bt) {
+          bt.addEventListener("click", function () {
+            var t = d.getElementById(bt.getAttribute("data-target"));
+            if (!t) { return; }
+            try { t.scrollIntoView({ behavior: rm ? "auto" : "smooth", block: "start" }); } catch (e) { t.scrollIntoView(true); }
+            var h = t.querySelector("h2");
+            if (h) { try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } }
+          });
+        });
+
+        w.addEventListener("scroll", request, { passive: true });
+        w.addEventListener("resize", request);
+        w.addEventListener("load", request);
+        try {
+          var mq = w.matchMedia("(prefers-reduced-motion: reduce)");
+          var onMq = function () {
+            rm = mq.matches;
+            if (rm) {
+              stripMotion();
+              revealAll();
+              parkBadge();
+              shots.forEach(function (o) { o.el.style.transform = ""; });
+            } else if (!/\btb\b/.test(root.className)) {
+              root.className += " tb";
+            }
+            request();
+          };
+          if (mq.addEventListener) { mq.addEventListener("change", onMq); } else if (mq.addListener) { mq.addListener(onMq); }
+        } catch (e) {}
+
+        frame();
+        root.className += " io-ready";
+      } catch (err) {
+        /* Anything unexpected: show all content and park the badge in its corner. */
+        stripMotion();
+        parkBadge();
+      }
+    })();
+  </script>
+</body>
+</html>
